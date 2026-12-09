@@ -1,0 +1,6 @@
+{
+  "ifs_data_dir": "%LOCALAPPDATA%\\IFs\\DATA",
+  "ifs_runfiles_dir": "%LOCALAPPDATA%\\IFs\\RUNFILES",
+  "ifs_codebase_consolidated_dir": "",
+  "run_file_vetting_dir": ""
+}

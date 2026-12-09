@@ -1,0 +1,18 @@
+# Local user configuration (contains machine-specific paths)
+config.local.json
+.env
+
+# Generated workspace artifacts (keep folder structure via .gitkeep)
+workspace_artifacts/raw_dumps/*
+!workspace_artifacts/raw_dumps/.gitkeep
+workspace_artifacts/briefs/*
+!workspace_artifacts/briefs/.gitkeep
+workspace_artifacts/staging_sce/*
+!workspace_artifacts/staging_sce/.gitkeep
+
+# Python / Jupyter / OS
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
