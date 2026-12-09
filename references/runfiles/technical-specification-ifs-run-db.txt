@@ -1,0 +1,301 @@
+Technical Specification: IFs .run.db File Architecture &amp; Data Mapping
+(Revised &amp; Updated)
+1. Document Overview
+This document provides a comprehensive technical blueprint of the International
+Futures (IFs) output file format (typically designated as [ScenarioName].run.db). It is
+intended for data engineers, analysts, and system integrators aiming to parse, extract,
+or compare IFs model simulation results programmatically, bypassing the standard IFs
+User Interface.
+Despite the .run nomenclature historically used by the model, modern iterations of these
+files are standard SQLite 3 databases managed via an Entity Framework (C#/.NET)
+backend.
+To manage the extreme density of IFs projections—which forecast thousands of
+variables across 188 regions over a 100+ year horizon—the architecture utilizes a
+hybrid storage model:
+ Relational Star Schema: SQL tables store the metadata, dimensions, labels,
+and regression coefficients.
+ Binary Columnar Storage: High-density, multi-dimensional time-series results
+are serialized and compressed into Apache Parquet binary payloads (BLOBs) for
+maximum performance and storage optimization.
+2. Relational Schema Map (The SQL Tables)
+The SQLite database contains several key tables organized into distinct functional
+layers. These act as the &quot;dictionary&quot; required to interpret the binary outputs.
+A. The Identity &amp; Metadata Layer
+These tables serve as the master registry for the model, cataloging every variable and
+structural driver.
+Table
+Name Description Key Columns
+
+ifs_var The master registry of
+all variables (typically
+3,000+).
+
+Name: The internal unique
+identifier/shortcode (e.g., GDP, AGDEM,
+POP). This is the primary key.
+
+DisplayName: The human-readable string.
+
+Type: Categorizes the variable (e.g., 0 =
+Historical Data, 1 = Forecast Model Results,
+3 = Structural Regressions/Drivers).
+
+B. The Geometry Layer (Dimensions)
+IFs variables are multi-dimensional matrices (e.g., Year × Country × Age Cohort). These
+tables define the mathematical axes of those matrices. Crucially, dimensions can be
+repeated to create multi-actor matrices (e.g., repeating Region to map Origin to
+Destination).
+Table
+Name Description Key Columns
+
+ifs_dim
+
+The definitions of
+the dimension
+integers.
+
+Id: The numeric ID.
+
+0 = Time (Years).
+
+1 = Region (The 188 standard
+Countries/Regions).
+
+&gt;1 (e.g., 14, 28): Sub-sectors (Age cohorts,
+specific energy forms, etc.).
+
+ifs_var_di
+m
+
+The mapping
+table linking a
+specific variable
+to its dimensions.
+
+VariableName: Foreign key to ifs_var.
+
+DimensionId: Defines the structural axes
+
+required for this variable. NOTE: Variables
+usually possess multiple rows here. The
+combination of DimensionIds mapped to a
+variable (its signature) dictates its payload
+geometry. If empty, the variable is a global
+scalar.
+C. The Labeling Layer (Buckets)
+Because the binary data arrays only use index integers to save space, this table
+translates those internal integers back into human-readable text.
+Table Name Description Key Columns
+
+ifs_dim_bucke
+t
+
+The &quot;Rosetta Stone&quot;
+mapping integers to
+labels.
+
+DimensionId: Links to ifs_dim.
+
+Seq: The 0-based sequence index
+as it appears in the binary array.
+
+Name: The actual label.
+
+(e.g., DimId=0, Seq=0 &quot;2022&quot;)
+
+(e.g., DimId=1, Seq=0
+&quot;Afghanistan&quot;)
+
+D. The Regression &amp; Drivers Layer
+(Note: These tables map the model&#39;s underlying mathematical relationships rather than
+final scenario forecasts).
+ ifs_reg: Metadata for bivariate/multivariate structural regressions used as model
+drivers.
+
+ ifs_reg_coeff: The specific mathematical coefficients/multipliers applied in this
+particular model run.
+ ifs_reg_point: Stores specific X/Y coordinate mappings for curves used
+dynamically during a run.
+3. Data Storage Layer: The Binary Payloads
+The actual forecast numbers are decoupled from standard SQL columns and housed in
+a single storage warehouse table.
+Table: ifs_var_blob
+ VariableName: The variable shortcode (e.g., GDP).
+ Data: A Binary Large Object (BLOB).
+Technical Anatomy of the BLOB
+The BLOBs are Apache Parquet byte streams serialized by the .NET Parquet.Net
+library.
+ Signatures: The payload begins and ends with standard Parquet magic bytes
+(PAR1).
+ Chunking: Data is organized internally into &quot;Row Groups&quot; (data pages) to
+handle massive arrays.
+ Internal Columns: Inside the Parquet BLOB, data is mapped to simplified
+column headers corresponding to dimensions:
+o 0: Corresponds to the Year sequence integer.
+o 1: Corresponds to the Region sequence integer.
+o v: The actual calculated floating-point value (64-bit double).
+
+⚠️ Known Decoding Quirks &amp; Architecture Anomalies
+Because the IFs engine is optimized for high-speed streaming writes during simulation,
+the Parquet blobs are saved in a &quot;headerless&quot; or &quot;streamed&quot; format that causes
+interoperability issues with Python and C++.
+ Missing Global Metadata: Standard Parquet decoders (like Python&#39;s pyarrow,
+polars, or pandas.read_parquet) will usually crash with an &quot;Unexpected end of
+stream&quot; error because the file footer does not contain a comprehensive global
+dictionary.
+
+ Bit-Packing Mismatches (Dimensional Traps): The dimension columns inside
+the Parquet (e.g., 0 and 1) utilize an aggressive Run-Length Encoding (RLE) to
+compress repetitive numbers (e.g., writing the year &quot;2024&quot; 188 times). Third-
+party decoders frequently fail to unpack these specific columns due to byte-
+alignment mismatches, resulting in a &quot;buffer is smaller than requested size&quot; fatal
+error.
+ The Ghost Parameter (NULL Payload) Optimization: The ifs_var metadata
+table registers both dynamic forecast variables (UPPERCASE) and exogenous
+scenario parameters/switches (lowercase). In standard Base runs, inactive
+parameters do not generate a time-series trajectory. The engine optimizes disk
+space by skipping the Parquet generation entirely for dormant levers, resulting in
+a strictly NULL payload in ifs_var_blob.Data. Extraction parsers must always
+anticipate SQL Nulls (Python NoneType objects) and conditionally bypass them
+prior to byte-extraction.
+4. Data Extraction &amp; Matrix Reconstruction Protocol
+Due to the binary encoding quirks mentioned above, extracting data from a .run.db file
+requires a specific deterministic reconstruction approach. The parser must extract only
+the raw values and reconstruct the geometry based on the SQLite metadata.
+Step 1: Establish Matrix Bounds &amp; Variable Signatures (Querying Metadata)
+Before reading binary data, the system must chart the dataset size by querying the
+metadata:
+1. Count Buckets: Query ifs_dim_bucket to count Years (Dim 0 = ~79) and
+Regions (Dim 1 = 188).
+2. Determine Dimensional Signature: Query ifs_var_dim using
+GROUP_CONCAT(DimensionId) (ordered logically) to find the variable&#39;s shape:
+o If 0,1 -&gt; Monadic Array Size = Years × Regions (e.g., 79 × 188 = 14,852
+points).
+o If 0,1,1 -&gt; Dyadic Array Size = Years × Regions × Regions (e.g., 79 ×
+188 × 188 = 2,792,528 points).
+Step 2: Payload Extraction (The Bypass)
+The extraction system must bypass the corrupted internal dimension columns and only
+extract the v (Value) column.
+ Implementation Note: In Python, the fastparquet library&#39;s low-level page reader
+is uniquely capable of this bypass (pf.to_pandas(columns=[&#39;v&#39;])).
+
+ Result: This yields a single, flattened 1-dimensional array of floats.
+Step 3: Deterministic Matrix Reassembly (Axis Generation)
+The IFs model writes multi-dimensional forecasts into the flat v array in rigid, nested
+loops based on their signature. To re-inflate the array, synthetically tile the axes using
+generated arrays (e.g., via numpy):
+ For 0,1 (Monadic Variables):
+o Outer Loop: Time (Years) - Generated by repeating each year times
+(where ).
+o Inner Loop: Regions - Generated by tiling the sequence 0 to 187
+repeatedly across the time horizon.
+o Flat Array Architecture: [Yr1_Ctry1, Yr1_Ctry2 ... Yr1_Ctry188,
+Yr2_Ctry1...]
+
+ For 0,1,1 (Bilateral / Dyadic Variables):
+o Outer Loop: Time (Years) - Generated by repeating each year () times.
+o Middle Loop: Origin Region - Generated by repeating each region times,
+then tiling that block across the time horizon.
+o Inner Loop: Destination Region - Generated by tiling the sequence 0 to
+187 continuously across the entire array.
+o Flat Array Architecture: [Yr1_Org1_Dest1...Yr1_Org1_Dest188,
+Yr1_Org1_Dest2...Yr2_Org1_Dest1...]
+o Streaming Memory Failsafe: Because bilateral payloads reach 2.7M+
+points per variable, extraction engines must filter out unchanged values in
+memory and stream output directly to disk rather than compiling full multi-
+run dataframes, which will overwhelm system RAM.
+
+Step 4: Final Labeling
+Join the generated sequence integers against ifs_dim_bucket to map the actual Country
+Names and Years to the newly inflated matrix.
+5. Variable Categorization Guide (The Signature Map)
+When mapping a .run.db file, extraction tools MUST group variables by their exact
+ifs_var_dim physical signatures (derived via GROUP_CONCAT(DimensionId)).
+Attempting to extract a 3D matrix using a 2D bypass will cause a fatal dimensional
+memory crash.
+
+nTopology
+Tier
+
+Explicit
+ifs_var_dim
+Signature
+
+Shape /
+Dimensions
+
+Description &amp; Expected Array
+Size
+
+Tier 1:
+Core
+Forecasts
+(Monadic)
+
+0,1 Time × 188
+Regions
+
+Standard national outputs (e.g.,
+GDP, Population). The model
+explicitly stamps both Time (0)
+and Region (1). Requires a 2D
+axis reconstruction. (Expected
+size: ~15,000 points per
+variable). Represents ~824
+variables in a standard run.
+
+Tier 2:
+Relational
+Flows
+(Dyadic)
+
+0,1,1
+
+Time × Origin
+Region ×
+Destination
+Region
+
+Bilateral inter-state tracking
+(e.g., Trade flows, Migration,
+Conflict). Dimension 1 is
+explicitly repeated. WARNING:
+Massive scale. Requires a 3D
+axis reconstruction. (Expected
+size: ~2.79 Million data points
+per variable). Extraction engines
+must apply memory-safe
+streaming logic.
+
+Tier 3:
+Global /
+Scalars
+
+0 (or None) Time × 1
+Global Value
+
+Aggregated global totals,
+system constants, or historical
+calibration scalars. No region
+loop applied.
+
+Tier 4:
+Complex
+Sub-
+models
+
+0,1,X (where
+X &gt; 1)
+
+Time ×
+Regions ×
+Sub-Sectors
+
+Deep structural outputs
+requiring 3D or 4D mapping
+(e.g., Population mapped by
+Time, 188 Countries, and 22
+demographic age cohorts:
+0,1,14). Scale varies drastically
+based on sub-sector bucket
+count.

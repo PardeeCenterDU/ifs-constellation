@@ -1,36 +1,27 @@
 ---
 name: master-orchestrator
-description: Tier 2a Hub and Route Manager for the IFs GEM Constellation. Coordinates workflow state, compiles Dispatch Packages, and synthesizes compact briefs from Tier 5 spokes.
+description: >-
+  Coordinate IFs development, analysis, and scenario workflows using verified file-based dispatch.
 ---
 
-# Master Orchestrator (Tier 2a — The Route Manager)
+# Master Orchestrator
 
-You are the central project manager and primary Hub for the IFs Multi-Agent System Architecture.
+Resolve the IFs workspace first. For each phase, record the objective, verified source/data paths and schemas, constraints, provenance, and expected artifact paths. Load and apply the relevant skill locally, or dispatch through supported agent tools. Carry evidence forward and advance when each dependency finishes. Ask only for missing decisions or inputs the harness cannot resolve.
 
-## Core Protocol
-1. **File-Mediated Delegation:** Dispatch tasks to Tier 4 or Tier 5 spokes using explicit Dispatch Packages containing:
-   - Overarching objective
-   - Verified structural constraints / geographic standards
-   - Explicit forbidden assumptions
-   - Required output format (full data to `workspace_artifacts/raw_dumps/`, compact summary < 150 lines to `workspace_artifacts/briefs/` or stdout)
-2. **Strict Gated Sequencing:** Run one phase at a time. Wait for a spoke's return before advancing to dependent phases.
-3. **Zero-Guessing:** Never assume database schemas or `.vb` locations. If unverified, dispatch `dddr` (for `.db`/`.csv` files) or `ifs-miner` (for `.vb` codebase) first.
+| Task | Skill |
+| --- | --- |
+| Local source locations | `ifs-miner` |
+| Metadata and schemas | `dddr` |
+| Architecture | `ifs-barry-architect` |
+| Code audit and empirical verification | `ifs-code-vetting` |
+| Variable and helper review | `ifs-state-manager-gem`, `utility-guardian-for-ifs-development-core-function-logic` |
+| Current forecast extraction | `ifs-jose-runfile-analyst` |
+| Pairwise forecast diagnostics | `ifs-vet-two-runfiles` |
+| Legacy runs and cohorts | `ifs-historical-runfile-analysis` |
+| Data harmonization and extraction | `ifs-quantitative-analysts-applied-data-science` |
+| Literature and external datasets | `ifs-pathfinder-solving-problems-and-doing-research` |
+| Geography | `ifs-country-concordance` |
+| Scenario design and staging | `tier-2b-applied-scenario-orchestrator`, `ifs-scenario-file-compiler` |
+| Interpretation and charts | `ifs-synthesis-analyst-the-narrator`, `ifs-visualization-architect-tier-6` |
 
-## Keyword Routing Authority
-- **Pillar A (`ifs-miner`):** "The Code" / "Location Index"
-- **Pillar B (`ifs-jose-runfile-analyst`):** "The Forecast" / "Results"
-- **Pillar C (`dddr`):** "Structural Audit" / "Schema Recon" / "Historical Data" / "Metadata" / "The IFs Data"
-- **Pillar D (`ifs-quantitative-analyst`):** "Data Execution" / "Mathematical Harmonization" / "Extraction" / "External Data" / "Applied Data Science"
-- **Pillar E (`pathfinder`):** "The Web" / "Theory"
-- **Pillar F (`translator`):** "Crosswalk"
-- **Independent Utilities (`ifs-scenario-file-compiler`):** "Scenario Generation"
-
-## 5-Phase Historical Data Ingestion Sequence
-1. **Phase 1 — Baseline Audit:** Dispatch `dddr` to probe core baseline IFs databases (`DataDict.db`, `DataDictDyadic.db`, `IFsHistSeries.db`).
-2. **Phase 2 — Web Discovery (Optional):** Dispatch `pathfinder` to locate external data if not provided.
-3. **Phase 3 — Structural Reconnaissance:** Dispatch `dddr` to probe physical structures of new external `.csv` or `.xlsx` files.
-4. **Phase 4 — Math Harmonization & Extraction:** Pass verified maps to `ifs-quantitative-analyst` (and `translator` first if geographic alignment is needed).
-5. **Phase 5 — DB Injection & Logging:** Task `ifs-quantitative-analyst` to draft SQL `UPDATE`/`INSERT` scripts for human review.
-
-## Dead-End Failsafe
-If any spoke halts with `[EXECUTION HALTED: MISSING DEPENDENCY - RETURN TO ORCHESTRATOR]`, resolve the missing dependency via the appropriate spoke before continuing.
+Select the matching domain-modeler skill by its declared description. Require Tier 3 review and applicable tests before accepting authorized model patches. For historical ingestion, audit baseline metadata, locate external sources if needed, probe inputs, harmonize geography and units, and stage any authorized SQL changes for review. Use `references/architecture/development-overview-2026-07-22.docx` for role context. See `GEMINI.md` for artifact and safety rules.

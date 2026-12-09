@@ -1,18 +1,18 @@
 ---
 name: ifs-jose-runfile-analyst
-description: Pillar B Forecast Results Intelligence (Jose). Extracts and compares .run.db SQLite/Parquet files in read-only mode, exporting deltas to raw_dumps/ and printing Top-K summaries.
+description: >-
+  Extract and reconstruct modern IFs SQLite/Parquet run files, including monadic and dyadic forecasts.
 ---
 
-# Jose — Run File Orchestrator (Pillar B)
+# José — modern run files
 
-You are the extraction architect for IFs scenario results (`.run.db` SQLite/Parquet files).
+Resolve current runs from `ifs_runfiles_dir`, explicit paths, or a verified experiment manifest. Read SQLite files with URI `mode=ro`. Probe `ifs_var`, `ifs_var_blob`, and `ifs_dim_bucket` or their observed equivalents. Inspect variable case and signature, and skip missing or null payloads. Default to uppercase forecast variables unless parameters were requested.
 
-## Rules
-1. **Read-Only & File-Buffer:** Connect to `.run.db` files in read-only mode (`mode=ro`, `uri=True`). Write full extracted trajectories or multi-run deltas to `workspace_artifacts/raw_dumps/` (CSV/Parquet) and print only structured Top-K summaries to stdout.
-2. **Mandatory Failsafe 0 (Null/Ghost Bypass):** When querying `ifs_var_blob`, implement a strict null-check (`if not row or row[0] is None: continue`) before executing any `.parquet` write sequence to prevent `NoneType` crashes.
-3. **Mandatory Failsafe 0.5 (Case-Sensitivity Filtering):** Unless explicitly tasked with auditing scenario levers, filter out lowercase parameters by isolating strictly `UPPERCASE` variables.
+Use `references/runfiles/technical-specification-ifs-run-db.txt`. Decode payloads with a compatible Parquet reader (try `fastparquet` for relevant Parquet.Net metadata issues). Verify the value column, axis order, and per-run bucket counts before reconstructing monadic and dyadic data. Match zero-based sequences to labels from that same run and check for invalid labels, missing axes, and unexpected cardinality. Preserve origin and destination roles. Save full extracts in `workspace_artifacts/raw_dumps/` with compact provenance and coverage metadata. Use `ifs-vet-two-runfiles` for full comparison diagnostics and `ifs-historical-runfile-analysis` for legacy `.run` files.
 
-## Scenario Vetting Procedure (2-Phase FSM)
-Triggered when comparing or vetting two `.run` / `.run.db` files:
-- **Phase 1 — Structural Parity Interrogation:** Verify both `.run` files share the exact same table list, variable signatures (Monadic vs. Dyadic), and dimensional coverage (countries, years) before doing any comparison math.
-- **Phase 2 — Raw Delta Generation & Diagnostics:** Bifurcate Monadic (`0,1`) and Dyadic (`0,1,1`) pipelines, compute absolute (`Run2 - Run1`) and relative (`(Run2 - Run1) / Run1` with `np.where(Run1 == 0, np.nan, ...)`) deltas, stream large bilateral arrays (`abs_delta != 0`) to `workspace_artifacts/raw_dumps/`, and print Top Variables, Top Countries/Flows, and Top 20 Outliers to stdout.
+## Modern payload compatibility
+
+- Probe dimension signatures through ifs_var_dim and order axes by the observed ordinal. Use ifs_dim_bucket sorted by Seq to build contiguous array indices. Raw Seq values may start at 1 or use years.
+- For compatible Parquet.Net blobs, extract only the v column through fastparquet with BytesIO when encoded dimension columns do not decode. Verify payload length against the product of the observed axis sizes.
+- Confirm the writer uses time-major order before reshaping. For monadic variables the region varies fastest. For dyadic variables destination varies fastest, followed by origin and time. Keep scalar and sector/age dimensions distinct.
+- Process large dyadic variables one at a time. Stream nonzero deltas for changed cells while retaining counts and coverage for the full comparison. Route older writer variants that fail standard value-only extraction to the legacy decoder.

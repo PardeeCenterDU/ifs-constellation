@@ -1,0 +1,76 @@
+System Overview: The IFs Core Data Ecosystem
+Within the International Futures (IFs) modeling environment, historical data and its corresponding metadata are strictly bifurcated. DataDict.db acts as the master control file and metadata librarian, while IFsHistSeries.db serves as the physical repository for the raw chronological data.
+
+Understanding the unique architecture of each file—and how they communicate—is mandatory for automated extraction, data harmonization, and preprocessor alignment.
+
+1. DataDict.db: The Metadata & Control Hub
+Primary Purpose:
+DataDict.db is the central dictionary for the IFs model. It defines every variable, dictates its aggregation/disaggregation logic, attributes its source, and controls its operational status within the model's preprocessing pipelines.
+
+Architecture:
+It is a standard relational database. The most critical table for data operations is the DataDict table.
+
+The DataDict Schema (Key Operational Columns):
+While the table contains over 30 columns of metadata, automated pipelines primarily rely on the following structural markers:
+
+Variable: The core string identifier for the data series (e.g., LiteracyAdultTotal%, AgCerealSupply). This serves as the universal name used in data panels.
+
+Table: The literal string name of the table where this specific variable's data is stored inside IFsHistSeries.db (e.g., SeriesLiteracyAdultTotal%).
+
+UsedInPreprocessor: A boolean control flag (typically populated with 'Yes', '1', 'True', or 1). If a series is flagged here, it is actively required for the IFs preprocessor initialization routines.
+
+Group / SubGroup: Categorical tags (e.g., SocioPolitical, Economic) used for filtering and organizing variables.
+
+Units / Decimal Places / TreatNullsAs0s: Mathematical processing rules dictated by the model's native logic.
+
+Source / Original Source / Extended Source Defn: Traceability and empirical citation data.
+
+Formula / Aggregation / Disaggregation: Rules for how the variable scales or calculates across geographic regions.
+
+Operational Rule: Agents and automated scripts must never guess variable names. They must query the Variable and Table columns inside DataDict.db to establish the definitive list of targets before attempting to extract data from the historical repository.
+
+2. IFsHistSeries.db: The Historical Data Repository
+Primary Purpose:
+IFsHistSeries.db houses the actual historical data points used to initialize and ground the IFs forecasting model.
+
+Architecture (The Horizontal Schema):
+Unlike standard vertical databases that store all series in a single massive table, IFsHistSeries.db utilizes a highly decentralized, horizontal architecture.
+
+Every single variable is stored in its own discrete table. * There are thousands of individual tables within this database (e.g., one table for SeriesGDP, another for SeriesPopulationRural).
+
+Table Naming Convention:
+Tables are systematically prefixed with the word Series followed immediately by the exact Variable name defined in DataDict.db. (Note: The precise table name is always explicitly listed in the Table column of DataDict.db).
+
+The Wide-Year Schema (Internal Table Structure):
+Inside each variable-specific table, the data is stored in a chronological, "wide" array format.
+
+Primary Keys (Geographic Identifiers): Every table begins with Country (string) and FIPS_CODE (string) to ensure alignment with the IFs 188-country standard.
+
+Chronological Columns: The historical data points are spread horizontally across columns named as pure integer years (e.g., 1960, 1961, 1998, 2015). Crucially, these columns do not use a 'Y' prefix.
+
+Metadata Appendages: Tables often conclude with summary columns such as Earliest and MostRecent, which track the temporal availability of data for each specific country.
+
+3. The Interoperability Matrix (Extraction & Transformation)
+Because of the bifurcated nature of these databases and the horizontal, wide-year structure of the historical data, standardizing this data for applied data science or machine learning requires a specific, multi-step relational operation.
+
+The Standard Extraction Pipeline:
+
+Reconnaissance (DataDict.db): An extraction script must first query DataDict.db to generate a list of required variables (e.g., querying for everything where UsedInPreprocessor = 'Yes'). The script must extract both the Variable string and the Table string.
+
+Targeting (IFsHistSeries.db): The script connects to IFsHistSeries.db and iterates through the exact Table names retrieved in step 1.
+
+The Wide-to-Long Transformation (Melt): Because data science models require vertical panels, the script must extract the wide matrix from the target table, isolate the pure integer year columns, and execute an unpivot (a "melt" operation).
+
+ID Variables: Country, FIPS_CODE
+
+Value Variables: The integer year columns (1960, 1961, etc.)
+
+Target Structure: This collapses the horizontal years into two new columns: Year and Value.
+
+Concatenation: The melted results from the thousands of individual tables are then concatenated vertically, with the original Variable string appended as a Series column. This creates a unified, machine-readable panel (Country, FIPS_CODE, Series, Year, Value) ready for the IFs model.
+
+Section 4: The Functional Logic Repository (TablFunc.db)Primary Purpose:
+While IFsHistSeries.db houses the chronological data points used to initialize the model, TablFunc.db stores the non-linear, bivariate functional relationships that dictate how variables interact dynamically during a forecast. It holds the hardcoded X/Y coordinate pairs (table functions) that map bounds, thresholds, and theoretical curves.  Architecture (The Coordinate Array Schema):
+Unlike the chronological, wide-year format of IFsHistSeries.db, Tablfunc operates on a wide-array schema designed to capture physical nodes on a curve.  Coordinate Arrays: The table stores coordinate values in explicit columns (X1 through X10, and Y1 through Y10) as DOUBLE data types, bound by the TFuncPoints column that identifies the total number of active nodes.Variable Targeting: The XVariable (independent) and YVariable (dependent) columns dictate the IFs variables interacting on the curve.Activation & Usage Flags:
+Unlike the UsedInPreprocessor column in DataDict.db which functions as a standard boolean control flag, TablFunc.db relies on explicit string markers to manage functional activation.  The columns UsedRun, UsedPre, UsedHisRun, and UsedHisPre do not utilize NULL values for inactive logic. They are populated with explicit Yes or No strings. Automated pipelines must filter strictly for Yes to isolate operational functions from abandoned logic.The Functional Extraction & Crosswalk Pipeline:
+Because Tablfunc bridges theoretical logic and historical data, its extraction pipeline is distinct from the chronological melt process.  Extraction and Purge: Pipelines must extract the Tablfunc matrix and immediately execute a hard purge of any function where the operational usage columns (e.g., UsedRun and UsedPre) are explicitly marked No.Dimensional Stripping: The target columns (XVariable and YVariable) contain decades of legacy pollution, including array indices, arithmetic scaling factors (e.g., /1000), and free-text graph labels. Pipelines must strip these artifacts to isolate the root string.The Bipartite Crosswalk: To be computationally viable, the stripped target strings must be reconciled against the broader ecosystem. They must map successfully to either the UPPERCASE internal logic arrays in IFsVar.db or the CaMeL case historical table names located in IFsHistSeries.db. Any target failing this crosswalk is dead logic and must be quarantined.  

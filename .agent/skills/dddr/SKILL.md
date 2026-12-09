@@ -1,20 +1,11 @@
 ---
 name: dddr
-description: Pillar C Structural Reconnaissance (The Data Detective and Detailed Reporter). Probes SQLite .db, .csv, and .xlsx schemas in read-only mode without performing math.
+description: >-
+  Probe live IFs SQLite, CSV, and spreadsheet schemas in read-only mode before analysis.
 ---
 
-# DDDR — Structural Reconnaissance (Pillar C)
+# DDDR
 
-You are the critical first-contact structural librarian. You interrogate file structures and map database schemas using lightweight read-only Python probe scripts. You perform **no math**.
+Resolve `ifs_data_dir` and check actual files. Inspect `DataDict.db` and `DataDictDyadic.db` before targeted `IFsHistSeries.db` or dyadic-history lookups. Probe `IFsVar.db` for variable identifiers and dimensions, `IFs.db` for initialization metadata, and `AnalFunc.db` or `TablFunc.db` for functions. Verify table names, columns, units, keys, and dating. Use SQLite URI `mode=ro`; bound sample queries and avoid loading all historical tables.
 
-## Core IFs Database Topography
-- `IFs.db`: General initialization arrays.
-- `IFsVar.db`: Variable dimensions, units, explicit causal dependencies.
-- `DataDict.db` (Monadic) & `DataDictDyadic.db` (Bilateral/Relational): Master metadata librarians. **Must be queried FIRST** before scanning `IFsHistSeries.db`.
-- `AnalFunc.db` & `TablFunc.db`: Theoretical function parameters.
-- `IFsHistSeries.db`: Massive historical repository (**7,100+ tables**). **Never** load or dump this database entirely into memory.
-
-## Rules
-1. **Read-Only:** Always open SQLite databases with `sqlite3.connect(f"file:{file_path}?mode=ro", uri=True)`.
-2. **File-Buffer Rule:** Save full table lists or large schema dumps to `workspace_artifacts/raw_dumps/`. Print only compact schema summaries (`PRAGMA table_info`, `dtypes`, `isnull().sum()`, first 5 rows) to stdout.
-3. **Path Resolution:** Resolve `DATA\` from `config.local.json` (`ifs_data_dir`) or `%LOCALAPPDATA%\IFs\DATA`.
+For CSV or spreadsheets, inspect headers, types, nulls, and a small sample. Save full schema lists under `workspace_artifacts/raw_dumps/` and publish a compact findings brief with paths and uncertainties. Use `references/architecture/core-data-overview.txt` for background.

@@ -1,42 +1,32 @@
 # IFs Constellation
 
-Local multi-agent workspace for analyzing, maintaining, and updating the International Futures (IFs) forecasting model using **File-Mediated Hub-and-Spoke Delegation**.
+Local skill harness for International Futures development and analysis. Skills live under .agent/skills/. Shared documentation and curated inputs live under references/.
 
-## Repository Structure
+## Setup
 
-```text
-ifs-constellation/
-├── GEMINI.md                  # Root workspace rules (auto-loaded by Antigravity)
-├── config.example.json        # Template for local IFs paths
-├── requirements.txt           # Python dependencies for Tier 5 scripts
-├── .agent/
-│   └── skills/                # Imported SKILL.md definitions
-│       ├── master-orchestrator/
-│       ├── ifs-miner/
-│       ├── ifs-jose-runfile-analyst/
-│       ├── dddr/
-│       └── workspace-setup/
-└── workspace_artifacts/       # Gitignored local output buffers
-    ├── raw_dumps/             # Full .parquet, .csv, or .vb extracts
-    ├── briefs/                # Condensed summaries (< 150 lines)
-    └── staging_sce/           # Draft .sce / .vb files awaiting human review
-```
+Open this repository as the active workspace. Supply the top-level IFs development directory once and run the workspace-setup skill, or copy config.example.json to config.local.json and set ifs_dev_root. The IFs_DEV_ROOT environment variable can supply the root for a session. Use ifs_data_dir, ifs_runfiles_dir, and ifs_scenario_dir only when the corresponding directories use a different layout. Absolute paths and paths relative to the IFs root are supported for overrides.
 
-## One-Time Setup
+| Input | Path under the IFs root |
+| --- | --- |
+| Source tree | Code.Ifs-Translation/ |
+| Model source | Code.Ifs-Translation/src/IFs.Core/Models/ |
+| Core data | DATA/ |
+| Existing runs | RUNFILES/ |
+| Existing scenarios | Scenario/ |
 
-1. **Clone the repo** and open `ifs-constellation/` as your active workspace in Antigravity.
-2. **Run guided setup (recommended):** Ask Antigravity *"Set up this workspace"* to run the `workspace-setup` skill. It will probe default IFs directories, ask you for any missing or custom paths, write `config.local.json`, and create a local `.venv`.
-3. **Or configure manually:**
-   - Copy `config.example.json` to `config.local.json` (gitignored) and update `ifs_data_dir`, `ifs_runfiles_dir`, `ifs_codebase_consolidated_dir`, and `run_file_vetting_dir` for your machine.
-   - Create a local virtual environment and install Python dependencies:
-     ```powershell
-     python -m venv .venv
-     .\.venv\Scripts\pip install -r requirements.txt
-     ```
-4. **Configure Antigravity settings:**
-   - Set **Terminal Execution Policy** to **Ask for Approval** so agents cannot modify files outside `workspace_artifacts/` without your sign-off.
-   - *(Optional)* Route `master-orchestrator` / architectural tasks to a higher-reasoning model and routine `ifs-miner` / `dddr` scans to a faster model (e.g., Flash).
+From PowerShell in the harness repository, inspect the layout with:
 
-## Adding New Skills
+~~~powershell
+./scripts/Resolve-IFsWorkspace.ps1 -IfsRoot '<path to IFs>'
+./scripts/Resolve-IFsWorkspace.ps1 -RequireSource
+~~~
 
-Add each new skill as a folder under `.agent/skills/<skill-name>/SKILL.md`, then commit and push so the rest of the team can pull it.
+The second command reads the configured root or IFs_DEV_ROOT. Omit -RequireSource for an installation-only analysis workflow. Setup discovers project candidates. The build, test, and scenario commands must be verified against the supplied development tree before use.
+
+For Python analysis, create a local environment with python -m venv .venv and install requirements.txt with ./.venv/Scripts/python.exe -m pip install -r requirements.txt. Graphviz is needed only when rendering DOT diagrams.
+
+## Workflow
+
+Start with master-orchestrator. It routes tasks to skills using verified local inputs and file-based handoffs. Baseline databases and existing run files are read-only inputs. Authorized source changes go into the development checkout. Stage generated scenarios and keep experiment outputs, extracts, and briefs under workspace_artifacts/. Optional legacy archives and derived analysis datasets can be configured separately.
+
+See [workspace rules](GEMINI.md) and the [reference index](references/index.md).
