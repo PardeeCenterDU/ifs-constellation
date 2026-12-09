@@ -11,6 +11,8 @@ workspace_artifacts/staging_sce/*
 !workspace_artifacts/staging_sce/.gitkeep
 
 # Python / Jupyter / OS
+.venv/
+venv/
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/

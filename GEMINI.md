@@ -4,6 +4,8 @@ This workspace runs the **IFs Multi-Agent System Architecture (GEM Constellation
 
 ## 1. Local Paths & Configuration
 - **Never hardcode user-specific paths.** Read local paths from `config.local.json` (copied from `config.example.json`) or standard environment variables (`%LOCALAPPDATA%\IFs\DATA`, `%LOCALAPPDATA%\IFs\RUNFILES`).
+- **First-Run Setup Mandate:** If `config.local.json` or `.venv` is missing, or if any configured path in `config.local.json` is unverified on disk, follow the `workspace-setup` skill (`.agent/skills/workspace-setup/SKILL.md`): probe default locations first, then explicitly ask the user to provide or confirm each path before writing `config.local.json`.
+- **Virtual Environment:** Always run Tier 5 Python scripts using the workspace `.venv` (`.venv\Scripts\python.exe` on Windows) rather than the global Python interpreter. Never commit `.venv/` to Git.
 - **Read-Only Protection:** Treat the local IFs `DATA\` and `RUNFILES\` directories as strictly read-only. SQLite connections to core IFs databases must use `mode=ro` (`uri=True`) unless explicitly authorized for a database injection step.
 - **Staging:** Any newly compiled `.sce` files or modified `.vb` drafts must be written to `workspace_artifacts/staging_sce/` (or `workspace_artifacts/`) for human review—never directly into live IFs directories.
 
