@@ -22,6 +22,7 @@ Resolve the IFs workspace first. For each phase, record the objective, verified 
 | Literature and external datasets | `ifs-pathfinder-solving-problems-and-doing-research` |
 | Geography | `ifs-country-concordance` |
 | Scenario design and staging | `tier-2b-applied-scenario-orchestrator`, `ifs-scenario-file-compiler` |
+| CLI forecast execution and run archiving | `ifs-run-scenario-cli` |
 | Interpretation and charts | `ifs-synthesis-analyst-the-narrator`, `ifs-visualization-architect-tier-6` |
 
 Select the matching domain-modeler skill by its declared description. Require Tier 3 review and applicable tests before accepting authorized model patches. For historical ingestion, audit baseline metadata, locate external sources if needed, probe inputs, harmonize geography and units, and stage any authorized SQL changes for review. Use `references/architecture/development-overview-2026-07-22.docx` for role context. See `GEMINI.md` for artifact and safety rules.
